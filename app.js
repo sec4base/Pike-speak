@@ -20,11 +20,7 @@
     VT: "#6c5ce7", UB: "#00b894", BB: "#fdcb6e", FX: "#fd79a8",
   };
 
-  // Chart.js defaults
-  Chart.defaults.color = "#8b8fa3";
-  Chart.defaults.borderColor = "rgba(42,46,61,0.5)";
-  Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  Chart.defaults.font.size = 12;
+  // Chart defaults are set in minichart.js
 
   // ── Helpers ──
   function round2(v) { return Math.round(v * 100) / 100; }
