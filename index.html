@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Colorado Gymnastics Dashboard — ScoreCat Analytics</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">ScoreCat<span>Analytics</span></h1>
+        <p class="logo-sub">Colorado Gymnastics Dashboard</p>
+      </div>
+      <ul class="nav-links">
+        <li><a href="#" class="nav-link active" data-view="overview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Overview</a></li>
+        <li><a href="#" class="nav-link" data-view="event-averages">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          Avg by Event</a></li>
+        <li><a href="#" class="nav-link" data-view="all-around">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M2 12h20"/></svg>
+          All-Around</a></li>
+        <li><a href="#" class="nav-link" data-view="high-scores">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12,2 15,9 22,9 17,14 19,21 12,17 5,21 7,14 2,9 9,9"/></svg>
+          High Scores</a></li>
+        <li><a href="#" class="nav-link" data-view="most-improved">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23,6 13.5,15.5 8.5,10.5 1,18"/><polyline points="17,6 23,6 23,12"/></svg>
+          Most Improved</a></li>
+        <li><a href="#" class="nav-link" data-view="most-consistent">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          Most Consistent</a></li>
+        <li><a href="#" class="nav-link" data-view="compare-gym">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M3 10h18M3 10V3h18v7M3 21v-7h6v7M9 21v-7h6v7M15 21v-7h6v7"/></svg>
+          Compare by Gym</a></li>
+        <li><a href="#" class="nav-link" data-view="compare-level">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h20M5 20V8l5-6 5 6v12M5 14h10M5 10h10"/><path d="M17 20v-6l3-3 3 3v6"/></svg>
+          Compare by Level</a></li>
+        <li><a href="#" class="nav-link" data-view="gymnast-search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Gymnast Search</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <button id="btn-import" class="btn btn-outline">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Import CSV
+        </button>
+        <button id="btn-export" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export / Share
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main content -->
+    <main class="main-content">
+      <!-- Top bar -->
+      <header class="top-bar">
+        <div class="filters">
+          <div class="filter-group">
+            <label for="filter-level">Level</label>
+            <select id="filter-level">
+              <option value="all">All Levels</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-gym">Gym</label>
+            <select id="filter-gym">
+              <option value="all">All Gyms</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-date-start">From</label>
+            <input type="date" id="filter-date-start" value="2025-06-01">
+          </div>
+          <div class="filter-group">
+            <label for="filter-date-end">To</label>
+            <input type="date" id="filter-date-end" value="2026-01-31">
+          </div>
+          <button id="btn-apply-filters" class="btn btn-sm btn-primary">Apply</button>
+          <button id="btn-reset-filters" class="btn btn-sm btn-outline">Reset</button>
+        </div>
+        <div class="data-badge" id="data-badge">Demo Data (300 gymnasts)</div>
+      </header>
+
+      <!-- Views -->
+      <div class="view active" id="view-overview">
+        <h2>Season Overview</h2>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-number" id="stat-gymnasts">0</div><div class="stat-label">Gymnasts</div></div>
+          <div class="stat-card"><div class="stat-number" id="stat-meets">0</div><div class="stat-label">Meets</div></div>
+          <div class="stat-card"><div class="stat-number" id="stat-scores">0</div><div class="stat-label">Scores Recorded</div></div>
+          <div class="stat-card"><div class="stat-number" id="stat-gyms">0</div><div class="stat-label">Gyms</div></div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-card">
+            <h3>Score Distribution by Event</h3>
+            <canvas id="chart-overview-events"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Gymnasts per Level</h3>
+            <canvas id="chart-overview-levels"></canvas>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average Scores Over Time</h3>
+            <canvas id="chart-overview-timeline"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-event-averages">
+        <h2>Average Scores by Event</h2>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average Score per Event by Level</h3>
+            <canvas id="chart-event-by-level"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <h3>Detailed Event Averages</h3>
+          <table id="table-event-averages" class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="level">Level</th>
+                <th data-sort="vt">Vault Avg</th>
+                <th data-sort="ub">Bars Avg</th>
+                <th data-sort="bb">Beam Avg</th>
+                <th data-sort="fx">Floor Avg</th>
+                <th data-sort="count">Gymnasts</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-all-around">
+        <h2>All-Around Averages</h2>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average All-Around Score by Level</h3>
+            <canvas id="chart-aa-by-level"></canvas>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>All-Around Score Distribution</h3>
+            <canvas id="chart-aa-distribution"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <h3>Top 50 All-Around Averages</h3>
+          <table id="table-all-around" class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th data-sort="name">Gymnast</th>
+                <th data-sort="gym">Gym</th>
+                <th data-sort="level">Level</th>
+                <th data-sort="aa">AA Average</th>
+                <th data-sort="best">Best AA</th>
+                <th data-sort="meets">Meets</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-high-scores">
+        <h2>Gymnast High Scores</h2>
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-subtab="high-aa">All-Around</button>
+          <button class="sub-tab" data-subtab="high-vt">Vault</button>
+          <button class="sub-tab" data-subtab="high-ub">Bars</button>
+          <button class="sub-tab" data-subtab="high-bb">Beam</button>
+          <button class="sub-tab" data-subtab="high-fx">Floor</button>
+        </div>
+        <div class="table-container">
+          <table id="table-high-scores" class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th data-sort="name">Gymnast</th>
+                <th data-sort="gym">Gym</th>
+                <th data-sort="level">Level</th>
+                <th data-sort="score">High Score</th>
+                <th data-sort="meet">Meet</th>
+                <th data-sort="date">Date</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-most-improved">
+        <h2>Most Improved — Top 25</h2>
+        <p class="view-description">Improvement is measured as the difference between average scores in the first half vs. second half of the season. Gymnasts must have competed in at least 2 meets in each half.</p>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Top 25 Most Improved (All-Around)</h3>
+            <canvas id="chart-most-improved"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <table id="table-most-improved" class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th data-sort="name">Gymnast</th>
+                <th data-sort="gym">Gym</th>
+                <th data-sort="level">Level</th>
+                <th data-sort="early">Early Avg</th>
+                <th data-sort="late">Late Avg</th>
+                <th data-sort="improvement">Improvement</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-most-consistent">
+        <h2>Most Consistent — Top 25</h2>
+        <p class="view-description">Consistency is measured by the standard deviation of All-Around scores. Lower standard deviation = more consistent. Gymnasts must have competed in at least 3 meets.</p>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Top 25 Most Consistent (Lowest Score Variation)</h3>
+            <canvas id="chart-most-consistent"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <table id="table-most-consistent" class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th data-sort="name">Gymnast</th>
+                <th data-sort="gym">Gym</th>
+                <th data-sort="level">Level</th>
+                <th data-sort="avg">AA Average</th>
+                <th data-sort="std">Std Dev</th>
+                <th data-sort="meets">Meets</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-compare-gym">
+        <h2>Compare Statistics by Gym</h2>
+        <p class="view-description">Side-by-side comparison of gym performance across all events and All-Around. Gyms must have at least 3 gymnasts to appear.</p>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average Event Scores by Gym</h3>
+            <canvas id="chart-gym-events"></canvas>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average All-Around by Gym</h3>
+            <canvas id="chart-gym-aa"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <h3>Gym Comparison Table</h3>
+          <table id="table-compare-gym" class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="gym">Gym</th>
+                <th data-sort="gymnasts">Gymnasts</th>
+                <th data-sort="vt">Vault Avg</th>
+                <th data-sort="ub">Bars Avg</th>
+                <th data-sort="bb">Beam Avg</th>
+                <th data-sort="fx">Floor Avg</th>
+                <th data-sort="aa">AA Avg</th>
+                <th data-sort="best">Best AA</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-compare-level">
+        <h2>Compare Statistics by Level</h2>
+        <p class="view-description">Performance breakdown across all USA Gymnastics levels and Xcel divisions.</p>
+        <div class="chart-row">
+          <div class="chart-card full-width">
+            <h3>Average Event Scores by Level</h3>
+            <canvas id="chart-level-events"></canvas>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-card">
+            <h3>AA Distribution by Level</h3>
+            <canvas id="chart-level-aa-box"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Score Consistency by Level</h3>
+            <canvas id="chart-level-consistency"></canvas>
+          </div>
+        </div>
+        <div class="table-container">
+          <h3>Level Comparison Table</h3>
+          <table id="table-compare-level" class="data-table">
+            <thead>
+              <tr>
+                <th data-sort="level">Level</th>
+                <th data-sort="gymnasts">Gymnasts</th>
+                <th data-sort="vt">Vault Avg</th>
+                <th data-sort="ub">Bars Avg</th>
+                <th data-sort="bb">Beam Avg</th>
+                <th data-sort="fx">Floor Avg</th>
+                <th data-sort="aa">AA Avg</th>
+                <th data-sort="best">Best AA</th>
+                <th data-sort="std">AA Std Dev</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="view" id="view-gymnast-search">
+        <h2>Gymnast Search & Strength Analysis</h2>
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="gymnast-search-input" placeholder="Search by gymnast name..." autocomplete="off">
+        </div>
+        <div id="search-results" class="search-results"></div>
+        <div id="gymnast-profile" class="gymnast-profile hidden">
+          <div class="profile-header">
+            <div>
+              <h3 id="profile-name"></h3>
+              <p id="profile-info"></p>
+            </div>
+            <div class="profile-badge" id="profile-badge"></div>
+          </div>
+          <div class="strengths-section">
+            <h4>Strengths Analysis</h4>
+            <div id="strengths-list" class="strengths-list"></div>
+          </div>
+          <div class="chart-row">
+            <div class="chart-card">
+              <h4>Event Averages</h4>
+              <canvas id="chart-profile-radar"></canvas>
+            </div>
+            <div class="chart-card">
+              <h4>Score Progression</h4>
+              <canvas id="chart-profile-timeline"></canvas>
+            </div>
+          </div>
+          <div class="table-container">
+            <h4>Competition History</h4>
+            <table id="table-gymnast-history" class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Meet</th>
+                  <th>Vault</th>
+                  <th>Bars</th>
+                  <th>Beam</th>
+                  <th>Floor</th>
+                  <th>AA</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Import Modal -->
+  <div class="modal-overlay hidden" id="modal-import">
+    <div class="modal">
+      <h3>Import ScoreCat CSV Data</h3>
+      <p>Upload a CSV file exported from ScoreCat. The file should contain columns for gymnast name, gym, level, event, score, meet name, and date.</p>
+      <div class="csv-format">
+        <strong>Expected columns:</strong>
+        <code>Name, Gym, Level, Event, Score, Meet, Date</code>
+      </div>
+      <div class="drop-zone" id="drop-zone">
+        <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p>Drag & drop your CSV file here</p>
+        <p>or</p>
+        <input type="file" id="csv-file-input" accept=".csv" hidden>
+        <button class="btn btn-primary" onclick="document.getElementById('csv-file-input').click()">Browse Files</button>
+      </div>
+      <div id="import-status" class="import-status hidden"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="btn-close-import">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-overlay hidden" id="modal-export">
+    <div class="modal">
+      <h3>Export & Share Dashboard</h3>
+      <div class="export-options">
+        <button class="export-option" id="btn-export-png">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21,15 16,10 5,21"/></svg>
+          <span>Save as PNG</span>
+        </button>
+        <button class="export-option" id="btn-export-csv">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+          <span>Export Data as CSV</span>
+        </button>
+        <button class="export-option" id="btn-export-link">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+          <span>Copy Share Link</span>
+        </button>
+        <button class="export-option" id="btn-print">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="6,9 6,2 18,2 18,9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Print Dashboard</span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="btn-close-export">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
