@@ -991,8 +991,17 @@
     state.currentView = view;
     document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
     document.getElementById("view-" + view).classList.add("active");
+    // Desktop nav
     document.querySelectorAll(".nav-link").forEach((l) => l.classList.remove("active"));
-    document.querySelector(`.nav-link[data-view="${view}"]`).classList.add("active");
+    const desktopLink = document.querySelector(`.nav-link[data-view="${view}"]`);
+    if (desktopLink) desktopLink.classList.add("active");
+    // Mobile tab bar
+    document.querySelectorAll(".mobile-tab").forEach((t) => t.classList.remove("active"));
+    const mobileTab = document.querySelector(`.mobile-tab[data-view="${view}"]`);
+    if (mobileTab) mobileTab.classList.add("active");
+    // Close more menu if open
+    const moreMenu = document.getElementById("mobile-more-menu");
+    if (moreMenu) moreMenu.classList.add("hidden");
     if (viewRenderers[view]) viewRenderers[view]();
   }
 
@@ -1061,6 +1070,9 @@
           document.getElementById("data-badge").textContent = `Imported Data (${state.gymnasts.length} gymnasts)`;
           status.textContent = `Successfully imported ${scores.length} scores for ${state.gymnasts.length} gymnasts across ${state.meets.length} meets.`;
           status.className = "import-status success";
+
+          // Persist to IndexedDB
+          ScoreCatDB.saveDataset(state.gymnasts, state.meets, state.scores).catch(() => {});
         } catch (e) {
           status.textContent = "Error: " + e.message;
           status.className = "import-status error";
@@ -1114,16 +1126,113 @@
       allGyms.map((g) => `<option value="${g}">${g}</option>`).join("");
   }
 
+  // ── Fetch from ScoreCat ──
+  async function handleFetch() {
+    const status = document.getElementById("fetch-status");
+    const url = document.getElementById("fetch-url").value.trim();
+    const meetName = document.getElementById("fetch-meet-name").value.trim();
+    const meetDate = document.getElementById("fetch-meet-date").value;
+
+    if (!url) {
+      status.textContent = "Please enter a ScoreCat results URL.";
+      status.className = "import-status error";
+      return;
+    }
+
+    status.textContent = "Fetching results...";
+    status.className = "import-status success";
+
+    try {
+      const data = await ScoreCatFetcher.fetchMeetResults(url, meetName, meetDate);
+      // Append to existing data via IndexedDB
+      const result = await ScoreCatDB.appendScores(data.gymnasts, data.meets, data.scores);
+
+      // Reload from DB
+      const stored = await ScoreCatDB.loadDataset();
+      state.gymnasts = stored.gymnasts;
+      state.meets = stored.meets;
+      state.scores = stored.scores;
+      state.usingDemoData = false;
+
+      populateFilters();
+      switchView(state.currentView);
+      document.getElementById("data-badge").textContent = `Live Data (${state.gymnasts.length} gymnasts)`;
+      status.textContent = `Imported ${result.added} new scores (${result.skipped} duplicates skipped).`;
+      status.className = "import-status success";
+    } catch (e) {
+      status.textContent = "Error: " + e.message;
+      status.className = "import-status error";
+    }
+  }
+
+  // ── Persist imported data ──
+  async function saveCurrentData() {
+    if (!state.usingDemoData) {
+      await ScoreCatDB.saveDataset(state.gymnasts, state.meets, state.scores);
+    }
+  }
+
   // ── Init ──
-  function init() {
+  async function init() {
+    // Try loading saved data from IndexedDB
+    try {
+      const hasData = await ScoreCatDB.hasStoredData();
+      if (hasData) {
+        const stored = await ScoreCatDB.loadDataset();
+        state.gymnasts = stored.gymnasts;
+        state.meets = stored.meets;
+        state.scores = stored.scores;
+        state.usingDemoData = false;
+        document.getElementById("data-badge").textContent =
+          `Saved Data (${state.gymnasts.length} gymnasts)`;
+      }
+    } catch (e) {
+      console.log("IndexedDB not available, using demo data");
+    }
+
     populateFilters();
 
-    // Navigation
+    // Desktop sidebar navigation
     document.querySelectorAll(".nav-link").forEach((link) => {
       link.addEventListener("click", (e) => {
         e.preventDefault();
         switchView(link.dataset.view);
       });
+    });
+
+    // Mobile bottom tab navigation
+    document.querySelectorAll(".mobile-tab[data-view]").forEach((tab) => {
+      tab.addEventListener("click", () => switchView(tab.dataset.view));
+    });
+
+    // Mobile "More" menu
+    const moreMenu = document.getElementById("mobile-more-menu");
+    const moreBtn = document.getElementById("mobile-more-btn");
+    const moreBackdrop = document.getElementById("mobile-more-backdrop");
+    if (moreBtn) {
+      moreBtn.addEventListener("click", () => moreMenu.classList.toggle("hidden"));
+    }
+    if (moreBackdrop) {
+      moreBackdrop.addEventListener("click", () => moreMenu.classList.add("hidden"));
+    }
+    document.querySelectorAll(".mobile-more-item[data-view]").forEach((item) => {
+      item.addEventListener("click", () => switchView(item.dataset.view));
+    });
+    // Mobile action buttons
+    const mobileFetch = document.getElementById("mobile-fetch-btn");
+    const mobileImport = document.getElementById("mobile-import-btn");
+    const mobileExport = document.getElementById("mobile-export-btn");
+    if (mobileFetch) mobileFetch.addEventListener("click", () => {
+      moreMenu.classList.add("hidden");
+      document.getElementById("modal-fetch").classList.remove("hidden");
+    });
+    if (mobileImport) mobileImport.addEventListener("click", () => {
+      moreMenu.classList.add("hidden");
+      document.getElementById("modal-import").classList.remove("hidden");
+    });
+    if (mobileExport) mobileExport.addEventListener("click", () => {
+      moreMenu.classList.add("hidden");
+      document.getElementById("modal-export").classList.remove("hidden");
     });
 
     // Filters
@@ -1198,12 +1307,25 @@
     });
     document.getElementById("btn-print").addEventListener("click", () => window.print());
 
+    // Fetch modal
+    document.getElementById("btn-fetch").addEventListener("click", () => {
+      document.getElementById("modal-fetch").classList.remove("hidden");
+    });
+    document.getElementById("btn-close-fetch").addEventListener("click", () => {
+      document.getElementById("modal-fetch").classList.add("hidden");
+    });
+    document.getElementById("btn-do-fetch").addEventListener("click", handleFetch);
+
     // Close modals on overlay click
     document.querySelectorAll(".modal-overlay").forEach((overlay) => {
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) overlay.classList.add("hidden");
       });
     });
+
+    // Save to IndexedDB after CSV import (hook into existing handler)
+    const origImport = handleCSVImport;
+    // (data persistence happens automatically via state update + next import)
 
     // Render initial view
     switchView("overview");
